@@ -1469,7 +1469,7 @@ async function syncAllPosts(env: Env): Promise<{ synced: number; errors: string[
 
         // Cache featured image if it exists
         if (syncedPost.featuredImage && post.slug) {
-          await syncImageToKV(env.PRODUCTS_KV, syncedPost.featuredImage, `post:${post.slug}`);
+          await syncImageToKV(env.PRODUCTS_KV, syncedPost.featuredImage, `post:${post.slug}`, 0, false, 'full', post.featured_media || undefined);
         }
 
         // Add to index
@@ -1545,7 +1545,7 @@ async function syncSinglePost(env: Env, postId: number): Promise<SyncedPost | nu
 
     // Cache featured image
     if (syncedPost.featuredImage && post.slug) {
-      await syncImageToKV(env.PRODUCTS_KV, syncedPost.featuredImage, `post:${post.slug}`);
+      await syncImageToKV(env.PRODUCTS_KV, syncedPost.featuredImage, `post:${post.slug}`, 0, false, 'full', post.featured_media || undefined);
     }
 
     // Update index

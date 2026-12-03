@@ -85,6 +85,11 @@ if (shouldNoindex && nofollow) {
 // step in deploy.yml; production builds leave it unset/false.
 if (import.meta.env.PUBLIC_IS_STAGING === 'true') robotsMeta = robotsConfig.none;
 
+// Staging builds load no GTM container, so staging visits never reach the live GA4/Ads
+// (decided 2026-12-03). Same source on both targets, only PUBLIC_IS_STAGING differs, so a staging-to-production merge cannot drop
+// the live container (GTM-MJKQ32P5); deploy.yml checks both artifacts.
+const loadGtm = !(import.meta.env.IS_STAGING === 'true' || import.meta.env.PUBLIC_IS_STAGING === 'true');
+
 // Only explicit verified equivalents may produce alternate links.
 const hreflangs = getHreflangUrls(currentPath, 'de');
 
@@ -388,9 +393,11 @@ if (jsonLd) {
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 </head>
 <body class="min-h-screen flex flex-col">
-  <!-- Google Tag Manager (noscript) -->
-  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MJKQ32P5"
-  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- Google Tag Manager (noscript) - live builds only, see loadGtm -->
+  {loadGtm && (
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MJKQ32P5"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  )}
   <!-- End Google Tag Manager (noscript) -->
   <TopBar />
   <Header />
@@ -426,9 +433,10 @@ if (jsonLd) {
     })();
   </script>
 
-  <!-- Google Tag Manager - loaded at once (consent default is set in <head>) -->
-  <script is:inline>
+  <!-- Google Tag Manager - loaded at once (consent default is set in <head>). Live builds only, see loadGtm -->
+  <script is:inline data-no-gtm={loadGtm ? undefined : 'staging'}>
     (function() {
+      if (document.currentScript && document.currentScript.dataset.noGtm) return;
       var gtmLoaded = false;
       function loadGTM() {
         if (gtmLoaded) return;

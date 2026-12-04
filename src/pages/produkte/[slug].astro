@@ -5,6 +5,7 @@
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProductConfigurator from '../../components/ProductConfigurator.tsx';
+import { ga4ItemId, lowestTierPrice } from '../../lib/tracking';
 import ContactFormPopup from '../../components/ContactFormPopup.tsx';
 import TrustLogos from '../../components/TrustLogos.astro';
 import '../../styles/steps.css';
@@ -459,6 +460,19 @@ if (product) {
 }
 ---
 
+<script>
+  import { pushEcommerce } from '../../lib/tracking';
+  const el = document.querySelector<HTMLElement>('.product-page[data-ga4-item]');
+  if (el?.dataset.ga4Item) {
+    try {
+      const item = JSON.parse(el.dataset.ga4Item);
+      pushEcommerce('view_item', { value: item.price, items: [item] });
+    } catch {
+      // Do not emit a malformed product payload.
+    }
+  }
+</script>
+
 <BaseLayout
   title={product?.name || 'Produkt'}
   description={productDescription}
@@ -473,7 +487,13 @@ if (product) {
     src: galleryImages[0].src
   } : undefined}
 >
-  <div class="product-page">
+  <div class="product-page" data-ga4-item={product ? JSON.stringify({
+    item_id: ga4ItemId(product.id),
+    item_name: product.name,
+    item_category: typeof breadcrumbCat === 'string' ? breadcrumbCat : breadcrumbCat?.name,
+    price: startingPrice ?? lowestTierPrice(product.variations, product.price),
+    quantity: 1,
+  }) : undefined}>
     {error ? (
       <div class="error-container">
         <h1>Produkt nicht gefunden</h1>
@@ -593,6 +613,7 @@ if (product) {
                 <!-- Product Configurator (Pearl WC Steps) -->
                 <ProductConfigurator
                   productSlug={slug as string}
+                  productCategory={typeof breadcrumbCat === 'string' ? breadcrumbCat : breadcrumbCat?.name}
                   workerUrl={WORKER_URL}
                   client:idle
                 />

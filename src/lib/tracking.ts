@@ -1,8 +1,7 @@
 // GA4 lead tracking for the DE Astro storefront.
 // Leads are pushed only once /api/contact has confirmed the submission, never on click,
 // so the counts match the enquiries actually delivered. Ported from the UK storefront
-// (src/lib/tracking.ts there); only the lead half is ported, the ecommerce funnel
-// (view_item, add_to_cart, ...) is deliberately out of scope for this release.
+// (src/lib/tracking.ts there). Product view and cart events use the same ecommerce shape.
 
 // One value per enquiry surface: GTM reads `lead_type` and splits Contact from Quote on it.
 // `quote_generator` is produced WordPress-side by
@@ -14,6 +13,30 @@ export type LeadType =
   | 'quantity_request'
   | 'express_delivery'
   | 'quote_generator';
+
+// Catalogue parent ID is shared by page, cart and purchase. SKUs are not unique.
+export function ga4ItemId(productId: number | string): string {
+  return String(productId);
+}
+
+export function lowestTierPrice(
+  variations: Array<{ conditional_prices?: Array<{ qty: number | string; price: number | string }> }> | undefined,
+  fallback?: number | string
+): number | undefined {
+  const prices = (variations || []).flatMap(v => v.conditional_prices || [])
+    .map(t => Number(String(t.price).replace(',', '.')))
+    .filter(price => Number.isFinite(price) && price > 0);
+  if (prices.length) return Math.min(...prices);
+  const price = Number(String(fallback ?? '').replace(',', '.'));
+  return Number.isFinite(price) && price > 0 ? price : undefined;
+}
+
+export function pushEcommerce(event: 'view_item' | 'add_to_cart', ecommerce: Record<string, unknown>): void {
+  if (typeof window === 'undefined') return;
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ ecommerce: null });
+  window.dataLayer.push({ event, ecommerce: { currency: 'EUR', ...ecommerce } });
+}
 
 declare global {
   interface Window {

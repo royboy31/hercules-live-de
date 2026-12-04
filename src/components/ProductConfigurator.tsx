@@ -4,6 +4,7 @@ import ExpressDeliveryPopup from './ExpressDeliveryPopup';
 import ContactFormPopup from './ContactFormPopup';
 import { cartStore } from '../lib/cartStore';
 import { distributorStore } from '../lib/distributorStore';
+import { ga4ItemId, pushEcommerce } from '../lib/tracking';
 
 // Types matching the API response
 interface TermInfo {
@@ -95,6 +96,7 @@ interface ProductConfig {
 
 interface ProductConfiguratorProps {
   productSlug: string;
+  productCategory?: string;
   workerUrl?: string;
 }
 
@@ -226,7 +228,7 @@ function getInterpolatedPriceWithAddons(
   return combinedTiers[0]?.price || 0;
 }
 
-export default function ProductConfigurator({ productSlug, workerUrl = 'https://hercules-product-sync-live.gilles-86d.workers.dev' }: ProductConfiguratorProps) {
+export default function ProductConfigurator({ productSlug, productCategory, workerUrl = 'https://hercules-product-sync-live.gilles-86d.workers.dev' }: ProductConfiguratorProps) {
   const [config, setConfig] = useState<ProductConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -730,6 +732,21 @@ export default function ProductConfigurator({ productSlug, workerUrl = 'https://
       const result = await response.json();
 
       if (result.success) {
+        // Only a confirmed cart add counts. Quote preparation reports its own lead.
+        if (redirectTo !== 'quote') {
+          pushEcommerce('add_to_cart', {
+            value: Number((finalPricePerPiece * quantitySelected).toFixed(2)),
+            items: [{
+              item_id: ga4ItemId(config.product_id),
+              item_name: config.product_name,
+              item_category: productCategory,
+              item_variant: String(matchedVariation.variation_id),
+              price: Number(finalPricePerPiece.toFixed(2)),
+              quantity: quantitySelected,
+            }],
+          });
+        }
+
         // Update cart in localStorage
         if (result.cart) {
           // Full cart data from API - save to localStorage
